@@ -20,4 +20,11 @@ describe('transfer proof number', () => {
 
     expect(html).toContain('<td>old-transfer-uuid</td>');
   });
+
+  it('renders the header with the company logo and name', () => {
+    const html = buildBeritaAcaraHtml({ id: 't1' }, { assetName: 'Laptop' });
+
+    expect(html).toContain('PT. BAHANA BHUMIPALA PERSADA');
+    expect(html).toContain('logo.jpg');
+  });
 });

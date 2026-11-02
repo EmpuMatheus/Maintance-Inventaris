@@ -1,3 +1,5 @@
+import { headerHtml } from '../../lib/letterhead';
+
 export interface BeritaAcaraTransferLike {
   id?: string | null;
   transferNumber?: string | null;
@@ -254,10 +256,19 @@ export function buildBeritaAcaraHtml(
       background: #ffffff;
     }
     .doc { max-width: 760px; margin: 0 auto; padding: 24px 28px; }
-    .header { text-align: center; border-bottom: 3px double #1f2937; padding-bottom: 10px; margin-bottom: 4px; }
-    .header h1 { margin: 0; font-size: 17pt; letter-spacing: 1.5px; }
-    .header h2 { margin: 2px 0 0; font-size: 14pt; letter-spacing: 1px; }
-    .header h3 { margin: 6px 0 0; font-size: 12pt; font-weight: normal; }
+    .doc-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      border-bottom: 3px double #1f2937;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .doc-header img { height: 72px; width: auto; object-fit: contain; flex: none; }
+    .doc-header-text { flex: 1; text-align: left; }
+    .doc-header-text h1 { margin: 0; font-size: 17pt; letter-spacing: 1.5px; }
+    .doc-header-text h2 { margin: 2px 0 0; font-size: 14pt; letter-spacing: 1px; }
+    .doc-header-text h3 { margin: 6px 0 0; font-size: 12pt; font-weight: normal; }
     .meta { margin: 14px 0 18px; font-size: 11pt; }
     .meta table { border-collapse: collapse; }
     .meta td { padding: 1px 0; vertical-align: top; }
@@ -313,11 +324,7 @@ export function buildBeritaAcaraHtml(
 </head>
 <body>
   <div class="doc">
-    <div class="header">
-      <h1>BERITA ACARA</h1>
-      <h2>TRANSFER ASET INVENTARIS PERUSAHAAN</h2>
-      <h3>PT. BAHANA BHUMIPALA PERSADA</h3>
-    </div>
+    ${headerHtml('<h1>BERITA ACARA</h1><h2>TRANSFER ASET INVENTARIS PERUSAHAAN</h2><h3>PT. BAHANA BHUMIPALA PERSADA</h3>')}
 
     <div class="meta">
       <table>

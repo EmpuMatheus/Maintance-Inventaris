@@ -67,6 +67,13 @@ describe('parts request printout', () => {
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(html).toContain('AC &amp; &quot;Fan&quot;');
   });
+
+  it('renders the header with the company logo', () => {
+    const html = buildPartsRequestHtml(detail(), PARTS, ['p1']);
+    expect(html).toContain('doc-header');
+    expect(html).toContain('logo.jpg');
+    expect(html).toContain('PERMINTAAN PART');
+  });
 });
 
 describe('completed maintenance report printout', () => {
@@ -107,6 +114,8 @@ describe('completed maintenance report printout', () => {
     expect(html).toContain('Rp 100.000');
     expect(html).toContain('Rp 300.000');
     expect(html).toContain('Rp 400.000');
+
+    expect(html).toContain('logo.jpg');
   });
 
   it('escapes dynamic text in the report', () => {

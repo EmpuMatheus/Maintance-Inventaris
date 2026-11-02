@@ -1,4 +1,5 @@
 import type { MaintenanceDetail, MaintenancePart } from '../types';
+import { headerHtml } from '../../../lib/letterhead';
 
 /** Escape user text before it is placed into the printable HTML document. */
 export function escHtml(v: unknown): string {
@@ -33,9 +34,11 @@ const PRINT_STYLES = `
   * { box-sizing: border-box; }
   body { margin: 0; padding: 24px; background: #f1f5f9; font-family: 'Segoe UI', Arial, sans-serif; color: #111827; }
   .doc { max-width: 210mm; margin: 0 auto; background: #ffffff; padding: 22mm 16mm; }
-  .header { text-align: center; border-bottom: 2px solid #1f2937; padding-bottom: 10px; margin-bottom: 18px; }
-  .header h1 { margin: 0; font-size: 16pt; letter-spacing: 1px; }
-  .header h2 { margin: 4px 0 0; font-size: 11pt; font-weight: normal; color: #374151; }
+  .doc-header { display: flex; align-items: center; gap: 16px; border-bottom: 2px solid #1f2937; padding-bottom: 10px; margin-bottom: 18px; }
+  .doc-header img { height: 66px; width: auto; object-fit: contain; flex: none; }
+  .doc-header-text { flex: 1; text-align: left; }
+  .doc-header-text h1 { margin: 0; font-size: 16pt; letter-spacing: 1px; }
+  .doc-header-text h2 { margin: 4px 0 0; font-size: 11pt; font-weight: normal; color: #374151; }
   .meta { margin-bottom: 14px; }
   .meta table { font-size: 10.5pt; }
   .meta td { padding: 2px 0; vertical-align: top; }
@@ -110,10 +113,7 @@ export function buildPartsRequestHtml(
     : '<tr><td class="empty" colspan="6">Tidak ada part dipilih.</td></tr>';
 
   const body = `
-    <div class="header">
-      <h1>PERMINTAAN PART</h1>
-      <h2>Maintenance ${escHtml(record.maintenanceCode)}</h2>
-    </div>
+    ${headerHtml('<h1>PERMINTAAN PART</h1><h2>Maintenance ' + escHtml(record.maintenanceCode) + '</h2>')}
 
     <div class="meta">
       <table>
@@ -190,10 +190,7 @@ export function buildMaintenanceReportHtml(
     : '<tr><td class="empty" colspan="6">Tidak ada part.</td></tr>';
 
   const body = `
-    <div class="header">
-      <h1>LAPORAN MAINTENANCE</h1>
-      <h2>${escHtml(record.maintenanceCode)}</h2>
-    </div>
+    ${headerHtml('<h1>LAPORAN MAINTENANCE</h1><h2>' + escHtml(record.maintenanceCode) + '</h2>')}
 
     <div class="meta">
       <table>
