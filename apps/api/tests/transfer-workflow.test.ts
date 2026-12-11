@@ -350,4 +350,68 @@ describe('Transfer Location workflow', () => {
      await sql`DELETE FROM transfer_confirmations WHERE transfer_id = ${tid}`;
      await sql`DELETE FROM asset_transfers WHERE id = ${tid}`;
    });
+
+   it('allows a transfer within the same location when the holder changes', async () => {
+     // Asset back to fromRoomId, held by holder.
+     await sql`UPDATE assets SET room_id = ${fromRoomId}, current_pic_id = ${holderId} WHERE id = ${assetId}`;
+     await sql`UPDATE asset_assignments SET status = 'RETURNED' WHERE asset_id = ${assetId} AND status = 'ACTIVE'`;
+     await sql`INSERT INTO asset_assignments (id, asset_id, user_id, assigned_date, status, created_at, updated_at) VALUES (gen_random_uuid(), ${assetId}, ${holderId}, now()::date, 'ACTIVE', now(), now())`;
+
+     // Same site/building/floor/room, different receiver.
+     const res = await transferSvc.createTransfer(
+       assetId,
+       { siteId, buildingId, floorId, roomId: fromRoomId, receiverUserId: receiverId, witnessUserIds: [], reason: 'same room handover' },
+       undefined,
+       creatorId,
+     );
+     const tid = res.id as string;
+     const detail = (await transferSvc.getTransferById(tid)) as any;
+     expect(detail.status).toBe('PENDING');
+     expect(detail.fromRoomName).toBe('Transfer WF Room 2');
+     expect(detail.toRoomName).toBe('Transfer WF Room 2');
+
+     for (const c of detail.confirmations) {
+       await transferSvc.confirmTransfer(tid, c.userId);
+     }
+
+     const after = await sql`SELECT status, completed_at FROM asset_transfers WHERE id = ${tid}`;
+     expect(after[0].status).toBe('COMPLETED');
+     expect(after[0].completed_at).not.toBeNull();
+
+     // Location unchanged, holder rotated.
+     const asset = await sql`SELECT room_id, current_pic_id FROM assets WHERE id = ${assetId}`;
+     expect(asset[0].room_id).toBe(fromRoomId);
+     expect(asset[0].current_pic_id).toBe(receiverId);
+
+     const active = await sql`SELECT user_id FROM asset_assignments WHERE asset_id = ${assetId} AND status = 'ACTIVE'`;
+     expect(active.length).toBe(1);
+     expect(active[0].user_id).toBe(receiverId);
+
+     // The handover is still recorded as a movement, with identical from/to locations.
+     const movements = await sql`SELECT from_room_id, to_room_id, from_pic_id, to_pic_id FROM asset_movements WHERE transfer_id = ${tid}`;
+     expect(movements.length).toBe(1);
+     expect(movements[0].from_room_id).toBe(fromRoomId);
+     expect(movements[0].to_room_id).toBe(fromRoomId);
+     expect(movements[0].from_pic_id).toBe(holderId);
+     expect(movements[0].to_pic_id).toBe(receiverId);
+
+     await sql`DELETE FROM asset_movements WHERE transfer_id = ${tid}`;
+     await sql`DELETE FROM transfer_confirmations WHERE transfer_id = ${tid}`;
+     await sql`DELETE FROM asset_transfers WHERE id = ${tid}`;
+   });
+
+   it('rejects a same-location transfer to the current holder (no-op)', async () => {
+     await sql`UPDATE assets SET room_id = ${fromRoomId}, current_pic_id = ${holderId} WHERE id = ${assetId}`;
+     await sql`UPDATE asset_assignments SET status = 'RETURNED' WHERE asset_id = ${assetId} AND status = 'ACTIVE'`;
+     await sql`INSERT INTO asset_assignments (id, asset_id, user_id, assigned_date, status, created_at, updated_at) VALUES (gen_random_uuid(), ${assetId}, ${holderId}, now()::date, 'ACTIVE', now(), now())`;
+
+     await expect(
+       transferSvc.createTransfer(
+         assetId,
+         { siteId, buildingId, floorId, roomId: fromRoomId, receiverUserId: holderId, witnessUserIds: [], reason: 'no-op' },
+         undefined,
+         creatorId,
+       ),
+     ).rejects.toThrow(/already held by this receiver/i);
+   });
  });

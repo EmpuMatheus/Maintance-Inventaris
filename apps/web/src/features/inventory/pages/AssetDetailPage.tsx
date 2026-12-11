@@ -197,6 +197,16 @@ export default function AssetDetailPage() {
     }));
   }, [receiverCtx, showTransfer]);
 
+  // Confirm dialog summary: who holds the asset now and whether the location
+  // stays the same (a handover to another person in the same room).
+  const confirmTransferData = activeTransferData?.data ?? latestTransferData?.data;
+  const confirmFromHolder = confirmTransferData?.fromPicName || '-';
+  const confirmToHolder = confirmTransferData?.toPicName || '-';
+  const confirmSameLocation = !!confirmTransferData
+    && !!(confirmTransferData.fromRoomName || confirmTransferData.toRoomName)
+    && [confirmTransferData.fromSiteName, confirmTransferData.fromBuildingName, confirmTransferData.fromFloorName, confirmTransferData.fromRoomName].join('|')
+      === [confirmTransferData.toSiteName, confirmTransferData.toBuildingName, confirmTransferData.toFloorName, confirmTransferData.toRoomName].join('|');
+
   const photoMut = useMutation({
     mutationFn: (f: File) => uploadPhoto(id!, f),
     onSuccess: () => { toast.success('Photo uploaded'); qc.invalidateQueries({ queryKey: ['asset', id] }); },
@@ -299,6 +309,10 @@ export default function AssetDetailPage() {
   const movData = ((movHist as any)?.data || (movHist as any[]) || []) as any[];
   const scheduleData = (schedules?.data ?? []) as any[];
   const activeAsn = asnData.find((x: any) => x.status === 'ACTIVE');
+  const transferLocationIsCurrent =
+    !!trfForm.siteId && !!trfForm.buildingId && !!trfForm.floorId && !!trfForm.roomId
+    && trfForm.siteId === a.siteId && trfForm.buildingId === a.buildingId
+    && trfForm.floorId === a.floorId && trfForm.roomId === a.roomId;
   const conds = ['GOOD', 'FAIR', 'NEED_ATTENTION', 'BROKEN', 'CRITICAL'];
 
   if (viewingTransferProof) {
@@ -918,6 +932,11 @@ export default function AssetDetailPage() {
                   </div>
                 </>
               )}
+              {transferLocationIsCurrent && (
+                <div className="rounded-lg border border-emerald-100 bg-emerald-50/60 px-4 py-3 text-xs text-emerald-700">
+                  Lokasi tujuan sama dengan lokasi saat ini — hanya pemegang yang berpindah.
+                </div>
+              )}
                <div><label className="block text-sm font-medium text-slate-700">Reason</label><textarea value={trfForm.reason} onChange={(e) => setTrfForm(p => ({ ...p, reason: e.target.value }))} rows={2} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none" /></div>
              </div>
             <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
@@ -947,12 +966,17 @@ export default function AssetDetailPage() {
                 <p className="font-mono text-sm text-slate-700">{a.assetCode}</p>
               </div>
               <div className="rounded-lg bg-slate-50 px-4 py-3">
-                <p className="text-xs text-slate-400 mb-2">Transfer Location</p>
+                <p className="text-xs text-slate-400 mb-2">Pemegang</p>
+                <p className="text-sm text-slate-700">{confirmFromHolder} → {confirmToHolder}</p>
+                <p className="text-xs text-slate-400 mb-2 mt-3">Transfer Location</p>
                 <p className="text-sm text-slate-700">
                   From: {(activeTransferData?.data?.fromRoomName || latestTransferData?.data?.fromRoomName) || '-'}
                   <br />
                   To: {(activeTransferData?.data?.toRoomName || latestTransferData?.data?.toRoomName) || '-'}
                 </p>
+                {confirmSameLocation && (
+                  <p className="mt-2 text-xs text-slate-500">Lokasi tetap sama — hanya pemegang yang berpindah.</p>
+                )}
               </div>
               <div className="flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
                 <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />

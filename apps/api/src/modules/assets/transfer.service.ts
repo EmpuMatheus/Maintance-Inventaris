@@ -272,6 +272,7 @@ export async function createTransfer(
   if (!activeAssignment) {
     throw new AppError(409, 'CONFLICT', 'Asset has no active assignment. Assign it first before creating a transfer.');
   }
+  const previousHolderId = (activeAssignment.userId as string) ?? null;
 
   const receiverUserId = str(body.receiverUserId ?? body.toPicId);
   if (!receiverUserId) {
@@ -310,8 +311,16 @@ export async function createTransfer(
   const [r] = await db.select({ floorId: rooms.floorId }).from(rooms).where(eq(rooms.id, sql`${roomId}::uuid`)).limit(1);
   if (r && r.floorId !== floorId) throw new AppError(400, 'VALIDATION_ERROR', 'Room does not belong to the selected floor.');
 
-  if (asset.siteId === siteId && asset.buildingId === buildingId && asset.floorId === floorId && asset.roomId === roomId) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'Asset is already at this location.');
+  // A transfer within the same location is allowed as long as the holder
+  // changes (e.g. handing a laptop to a colleague in the same room). Only a
+  // transfer to the current holder at the same location is a no-op.
+  const sameLocation =
+    asset.siteId === siteId &&
+    asset.buildingId === buildingId &&
+    asset.floorId === floorId &&
+    asset.roomId === roomId;
+  if (sameLocation && previousHolderId === receiverUserId) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Asset is already held by this receiver at this location.');
   }
 
   // Prevent duplicate PENDING transfers
@@ -325,7 +334,6 @@ export async function createTransfer(
   }
 
   // Resolve the four parties and merge roles per user (one confirmation per user).
-  const previousHolderId = (activeAssignment.userId as string) ?? null;
   const roleMap = new Map<string, Set<TransferRole>>();
   const addRole = (uid: string | null | undefined, role: TransferRole) => {
     if (!uid) return;
@@ -452,6 +460,8 @@ export async function getActiveTransfer(assetId: string, scope?: AssetScope) {
        toBuildingName: transferToBuildings.name,
        toFloorName: transferToFloors.name,
        toRoomName: transferToRooms.name,
+       fromPicName: transferFromUsers.name,
+       toPicName: transferToUsers.name,
        status: assetTransfers.status,
        reason: assetTransfers.reason,
        notes: assetTransfers.notes,
@@ -470,6 +480,8 @@ export async function getActiveTransfer(assetId: string, scope?: AssetScope) {
     .leftJoin(transferToBuildings, eq(assetTransfers.toBuildingId, transferToBuildings.id))
     .leftJoin(transferToFloors, eq(assetTransfers.toFloorId, transferToFloors.id))
     .leftJoin(transferToRooms, eq(assetTransfers.toRoomId, transferToRooms.id))
+    .leftJoin(transferFromUsers, eq(assetTransfers.fromPicId, transferFromUsers.id))
+    .leftJoin(transferToUsers, eq(assetTransfers.toPicId, transferToUsers.id))
     .where(and(eq(assetTransfers.assetId, sql`${assetId}::uuid`), sql`${assetTransfers.status} IN ('PENDING','IN_PROGRESS')`))
     .orderBy(descOrder(assetTransfers.createdAt))
     .limit(1);
